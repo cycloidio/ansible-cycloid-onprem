@@ -1,0 +1,4 @@
+{{- if and .Values.ai.enabled .Values.ai.httpRoute.enabled }}
+{{- $fullName := printf "%s-ai-langgraph" (include "cycloid.fullname" .) }}
+{{- include "cycloid.httpRoute" (dict "root" . "cfg" .Values.ai.httpRoute "name" $fullName "service" $fullName "port" 2024 "selectorLabels" "app.kubernetes.io/component: ai-langgraph" "ingressHosts" .Values.ai.ingress.hosts) }}
+{{- end }}

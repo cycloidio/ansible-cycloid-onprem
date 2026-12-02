@@ -1,0 +1,3 @@
+{{- if and (not .Values.openshift) .Values.frontend.enabled .Values.frontend.httpRoute.enabled }}
+{{- include "cycloid.httpRoute" (dict "root" . "cfg" .Values.frontend.httpRoute "name" (include "frontend.fullname" .) "service" (include "frontend.fullname" .) "port" .Values.frontend.service.port "selectorLabels" (include "frontend.selectorLabels" .) "ingressHosts" .Values.frontend.ingress.hosts) }}
+{{- end }}

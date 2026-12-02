@@ -1,0 +1,4 @@
+{{- if and .Values.mcp.enabled .Values.mcp.httpRoute.enabled }}
+{{- $fullName := printf "%s-mcp-server" (include "cycloid.fullname" .) }}
+{{- include "cycloid.httpRoute" (dict "root" . "cfg" .Values.mcp.httpRoute "name" $fullName "service" $fullName "port" .Values.mcp.service.port "selectorLabels" "app.kubernetes.io/component: mcp-server" "ingressHosts" .Values.mcp.ingress.hosts) }}
+{{- end }}
