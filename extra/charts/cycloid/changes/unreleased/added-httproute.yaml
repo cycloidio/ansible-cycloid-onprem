@@ -1,0 +1,6 @@
+kind: Added
+body: 'frontend, backend, plugins.dockerRegistry, mcp, ai: add an optional httpRoute (Gateway API HTTPRoute) alongside or instead of the Ingress. parentRefs is required when enabled; hostnames default to the component ingress.hosts; rules take name, matches, filters and timeouts (default: one PathPrefix / rule, backend request timeout 360s); a RequestRedirect rule gets no backend. Disabled by default, so the rendered chart is unchanged.'
+time: 2026-12-02T17:00:00.000000+01:00
+custom:
+    Ref: Pull
+    RefID: "336"
