@@ -750,3 +750,79 @@ Otherwise, use the internal service name (CRI runtime).
 {{- printf "%s:5000" (include "plugins.dockerRegistry.fullname" .) -}}
 {{- end -}}
 {{- end }}
+
+{{/*
+Gateway API HTTPRoute for one component, alongside (or instead of) its Ingress.
+Params (dict):
+  root           the chart root context ($)
+  cfg            the component's httpRoute values
+  name           HTTPRoute name
+  service, port  backend Service and port
+  selectorLabels the component's selector labels (rendered YAML string)
+  ingressHosts   the component's ingress.hosts, used when cfg.hostnames is empty
+Every rule sends its matches to the component Service, except a rule with a
+RequestRedirect filter (Gateway API refuses backendRefs there). With no rules,
+one PathPrefix "/" rule is rendered, with cfg.timeouts when set.
+*/}}
+{{- define "cycloid.httpRoute" -}}
+{{- $cfg := .cfg -}}
+{{- if not $cfg.parentRefs -}}
+{{- fail (printf "%s: httpRoute.parentRefs is required when httpRoute.enabled is true" .name) -}}
+{{- end -}}
+{{- $labels := mustMergeOverwrite (include "cycloid.labels" .root | fromYaml) (.selectorLabels | fromYaml) (.root.Values.commonLabels | default dict) ($cfg.labels | default dict) -}}
+{{- $annotations := mustMergeOverwrite dict (.root.Values.commonAnnotations | default dict) ($cfg.annotations | default dict) -}}
+{{- $hostnames := $cfg.hostnames -}}
+{{- if not $hostnames -}}
+{{- $hostnames = list -}}
+{{- range .ingressHosts }}{{- $hostnames = append $hostnames .host }}{{- end -}}
+{{- end -}}
+{{- $rules := $cfg.rules -}}
+{{- if not $rules -}}
+{{- $rule := dict "matches" (list (dict "path" (dict "type" "PathPrefix" "value" "/"))) -}}
+{{- with $cfg.timeouts }}{{- $_ := set $rule "timeouts" . }}{{- end -}}
+{{- $rules = list $rule -}}
+{{- end -}}
+apiVersion: {{ $cfg.apiVersion | default "gateway.networking.k8s.io/v1" }}
+kind: HTTPRoute
+metadata:
+  name: {{ .name }}
+  namespace: {{ .root.Release.Namespace }}
+  labels:
+    {{- toYaml $labels | nindent 4 }}
+  {{- with $annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  parentRefs:
+    {{- toYaml $cfg.parentRefs | nindent 4 }}
+  {{- with $hostnames }}
+  hostnames:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  rules:
+    {{- range $rules }}
+    - {{- with .name }}
+      name: {{ . }}
+      {{- end }}
+      {{- with .matches }}
+      matches:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .filters }}
+      filters:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .timeouts }}
+      timeouts:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- $redirect := false }}
+      {{- range .filters }}{{- if eq (.type | default "") "RequestRedirect" }}{{- $redirect = true }}{{- end }}{{- end }}
+      {{- if not $redirect }}
+      backendRefs:
+        - name: {{ $.service }}
+          port: {{ $.port }}
+      {{- end }}
+    {{- end }}
+{{- end -}}

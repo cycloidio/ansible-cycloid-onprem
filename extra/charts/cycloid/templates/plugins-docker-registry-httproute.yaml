@@ -1,0 +1,3 @@
+{{- if and .Values.plugins.enabled .Values.plugins.dockerRegistry.enabled .Values.plugins.dockerRegistry.httpRoute.enabled (eq .Values.plugins.deploymentRuntime "k8s") }}
+{{- include "cycloid.httpRoute" (dict "root" . "cfg" .Values.plugins.dockerRegistry.httpRoute "name" (include "plugins.dockerRegistry.fullname" .) "service" (include "plugins.dockerRegistry.fullname" .) "port" 5000 "selectorLabels" (include "plugins.dockerRegistry.selectorLabels" .) "ingressHosts" .Values.plugins.dockerRegistry.ingress.hosts) }}
+{{- end }}

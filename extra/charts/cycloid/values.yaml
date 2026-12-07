@@ -146,6 +146,27 @@ frontend:
     #    hosts:
     #      - console.cycloid.local
 
+  # Gateway API HTTPRoute, alongside or instead of the Ingress above (set
+  # ingress.enabled=false to use the route only). Requires the Gateway API CRDs and
+  # a Gateway accepting routes from this namespace. TLS is the Gateway listener's.
+  httpRoute:
+    enabled: false
+    # Gateways (and optionally their listeners) to attach to. Required when enabled.
+    parentRefs: []
+    #   - name: shared-gateway
+    #     namespace: gateway-system
+    #     sectionName: https
+    # Empty: the hosts of ingress.hosts.
+    hostnames: []
+    annotations: {}
+    labels: {}
+    # Empty: one rule matching every path (PathPrefix /), with the timeouts below.
+    # Each rule takes Gateway API name, matches, filters and timeouts, and is sent to
+    # the frontend Service (except a rule with a RequestRedirect filter).
+    rules: []
+    # Timeouts of the default rule (e.g. request: "0s").
+    timeouts: {}
+
   resources: {}
     # We usually recommend not to specify default resources and to leave this as a conscious
     # choice for the user. This also increases chances charts run on environments with little
@@ -472,6 +493,28 @@ backend:
     #    hosts:
     #      - api.cycloid.local
 
+  # Gateway API HTTPRoute, alongside or instead of the Ingress above (set
+  # ingress.enabled=false to use the route only). Requires the Gateway API CRDs and
+  # a Gateway accepting routes from this namespace. TLS is the Gateway listener's.
+  httpRoute:
+    enabled: false
+    # Gateways (and optionally their listeners) to attach to. Required when enabled.
+    parentRefs: []
+    #   - name: shared-gateway
+    #     namespace: gateway-system
+    #     sectionName: https
+    # Empty: the hosts of ingress.hosts.
+    hostnames: []
+    annotations: {}
+    labels: {}
+    # Empty: one rule matching every path (PathPrefix /), with the timeouts below.
+    # Each rule takes Gateway API name, matches, filters and timeouts, and is sent to
+    # the backend (API) Service (except a rule with a RequestRedirect filter).
+    rules: []
+    # Timeouts of the default rule: 360s as the nginx Ingress annotations above.
+    timeouts:
+      request: "360s"
+
   resources: {}
     # We usually recommend not to specify default resources and to leave this as a conscious
     # choice for the user. This also increases chances charts run on environments with little
@@ -756,6 +799,29 @@ plugins:
         # - secretName: registry-cycloid-local-tls
         #   hosts:
         #     - registry.cycloid.local
+
+    # Gateway API HTTPRoute, alongside or instead of the Ingress above (set
+    # ingress.enabled=false to use the route only). Requires the Gateway API CRDs and
+    # a Gateway accepting routes from this namespace. TLS is the Gateway listener's.
+    httpRoute:
+      enabled: false
+      # Gateways (and optionally their listeners) to attach to. Required when enabled.
+      parentRefs: []
+      #   - name: shared-gateway
+      #     namespace: gateway-system
+      #     sectionName: https
+      # Empty: the hosts of ingress.hosts.
+      hostnames: []
+      annotations: {}
+      labels: {}
+      # Empty: one rule matching every path (PathPrefix /), with the timeouts below.
+      # Each rule takes Gateway API name, matches, filters and timeouts, and is sent to
+      # the registry Service (except a rule with a RequestRedirect filter).
+      rules: []
+      # Timeouts of the default rule: none ("0s"), image layer uploads can be long
+      # (without it Envoy Gateway applies its 15s default).
+      timeouts:
+        request: "0s"
 
     persistence:
       # Size of the PVC used to store Docker images.
@@ -1676,6 +1742,29 @@ mcp:
     #    hosts:
     #      - mcp.cycloid.local
 
+  # Gateway API HTTPRoute, alongside or instead of the Ingress above (set
+  # ingress.enabled=false to use the route only). Requires the Gateway API CRDs and
+  # a Gateway accepting routes from this namespace. TLS is the Gateway listener's.
+  httpRoute:
+    enabled: false
+    # Gateways (and optionally their listeners) to attach to. Required when enabled.
+    parentRefs: []
+    #   - name: shared-gateway
+    #     namespace: gateway-system
+    #     sectionName: https
+    # Empty: the hosts of ingress.hosts.
+    hostnames: []
+    annotations: {}
+    labels: {}
+    # Empty: one rule matching every path (PathPrefix /), with the timeouts below.
+    # Each rule takes Gateway API name, matches, filters and timeouts, and is sent to
+    # the MCP server Service (except a rule with a RequestRedirect filter).
+    rules: []
+    # Timeouts of the default rule: none ("0s"), streaming connections are long-lived
+    # (without it Envoy Gateway applies its 15s default).
+    timeouts:
+      request: "0s"
+
   resources: {}
 
   nodeSelector: {}
@@ -1766,6 +1855,29 @@ ai:
     #  - secretName: cycloid-ai-tls
     #    hosts:
     #      - ai.cycloid.local
+
+  # Gateway API HTTPRoute, alongside or instead of the Ingress above (set
+  # ingress.enabled=false to use the route only). Requires the Gateway API CRDs and
+  # a Gateway accepting routes from this namespace. TLS is the Gateway listener's.
+  httpRoute:
+    enabled: false
+    # Gateways (and optionally their listeners) to attach to. Required when enabled.
+    parentRefs: []
+    #   - name: shared-gateway
+    #     namespace: gateway-system
+    #     sectionName: https
+    # Empty: the hosts of ingress.hosts.
+    hostnames: []
+    annotations: {}
+    labels: {}
+    # Empty: one rule matching every path (PathPrefix /), with the timeouts below.
+    # Each rule takes Gateway API name, matches, filters and timeouts, and is sent to
+    # the AI (langgraph) Service (except a rule with a RequestRedirect filter).
+    rules: []
+    # Timeouts of the default rule: none ("0s"), streamed answers can be long
+    # (without it Envoy Gateway applies its 15s default).
+    timeouts:
+      request: "0s"
 
   nodeSelector: {}
   tolerations: []
