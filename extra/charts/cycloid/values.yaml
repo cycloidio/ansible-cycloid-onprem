@@ -818,8 +818,10 @@ plugins:
       # Each rule takes Gateway API name, matches, filters and timeouts, and is sent to
       # the registry Service (except a rule with a RequestRedirect filter).
       rules: []
-      # Timeouts of the default rule (image layer uploads can be long, e.g. request: "0s").
-      timeouts: {}
+      # Timeouts of the default rule: none ("0s"), image layer uploads can be long
+      # (without it Envoy Gateway applies its 15s default).
+      timeouts:
+        request: "0s"
 
     persistence:
       # Size of the PVC used to store Docker images.
@@ -1758,7 +1760,10 @@ mcp:
     # Each rule takes Gateway API name, matches, filters and timeouts, and is sent to
     # the MCP server Service (except a rule with a RequestRedirect filter).
     rules: []
-    timeouts: {}
+    # Timeouts of the default rule: none ("0s"), streaming connections are long-lived
+    # (without it Envoy Gateway applies its 15s default).
+    timeouts:
+      request: "0s"
 
   resources: {}
 
@@ -1869,7 +1874,10 @@ ai:
     # Each rule takes Gateway API name, matches, filters and timeouts, and is sent to
     # the AI (langgraph) Service (except a rule with a RequestRedirect filter).
     rules: []
-    timeouts: {}
+    # Timeouts of the default rule: none ("0s"), streamed answers can be long
+    # (without it Envoy Gateway applies its 15s default).
+    timeouts:
+      request: "0s"
 
   nodeSelector: {}
   tolerations: []
