@@ -279,9 +279,15 @@ externalRedis:
     enabled: false
     username: "default"
     password: ""
-  # If enabled, use rediss schema
   tls:
+    # Standalone Redis: use the rediss:// scheme (Sentinel is always TLS)
     enabled: false
+    # CA (PEM) the Redis certificates are verified against, inline or from
+    # an existing Secret. Given to every workload, plugins included.
+    caCert: ""
+    existingSecret: ""
+    existingSecretKey: "ca.crt"
+    insecureSkipVerify: false
 
 #
 # Concourse

@@ -841,6 +841,15 @@ plugins:
     logLevel: "error"
     # Skip TLS verification for internal communications.
     insecureSkipVerify: true
+    # Extra environment variables for the plugin-registry containers (all instances) (same format as
+    # backend.extraEnvVars / backend.extraSecretEnvVars).
+    # The Redis connection and TLS settings are already passed from redis /
+    # externalRedis (and from REDIS_CA_CERT in backend.extraSecretEnvVars).
+    extraEnvVars: {}
+    extraSecretEnvVars: []
+    #  - envName: SOME_VAR
+    #    secretName: my-secret
+    #    secretKey: some-key
 
     # Map of plugin-registry instances to deploy.
     # Each key is a unique name for the instance.
@@ -915,6 +924,15 @@ plugins:
       endpoint: ""
       # Number of concurrent polling workers.
       numWorkers: ""
+    # Extra environment variables for the plugin-manager container (same format as
+    # backend.extraEnvVars / backend.extraSecretEnvVars).
+    # The Redis connection and TLS settings are already passed from redis /
+    # externalRedis (and from REDIS_CA_CERT in backend.extraSecretEnvVars).
+    extraEnvVars: {}
+    extraSecretEnvVars: []
+    #  - envName: SOME_VAR
+    #    secretName: my-secret
+    #    secretKey: some-key
 
   nodeSelector: {}
   tolerations: []
@@ -1064,31 +1082,57 @@ redis:
 # All of these values are only used if `redis.enabled=false`
 #
 externalRedis:
-  #External Redis server host
+  # Use an external Redis. Requires redis.enabled=false.
+  enabled: false
+  #External Redis server host (standalone mode only)
   host: localhost
-  #External Redis server port
+  #External Redis server port (standalone mode only)
   port: 6379
   #External Redis server database
   database: "0"
-  #External Redis password
+  #External Redis password (see auth.password)
   password: ""
-  #Enable user authentification
+  # Existing Secret holding the password under the "redis-password" key.
+  # When set, password and auth.password are ignored.
+  existingSecret: ""
+  # Authentication. redis.auth.* is ignored when using an external Redis.
+  #  - auth.enabled=true: authenticate as auth.username (Redis ACL user)
+  #  - auth.enabled=false: password only, when a password or existingSecret is
+  #    set; no credentials otherwise
   auth:
     enabled: false
     username: "default"
+    # Takes precedence over externalRedis.password when both are set.
     password: ""
-  # If enabled, use rediss schema
   tls:
+    # Standalone mode: use the rediss:// scheme. Note that redis.tls.enabled
+    # (true by default) also turns it on, so a plaintext external Redis needs
+    # redis.tls.enabled=false as well.
+    # Sentinel mode: ignored, Sentinel is always reached over TLS.
     enabled: false
+    # CA certificate (PEM) the Redis server certificates are verified against.
+    # Given to every workload that talks to Redis: backend, task-manager,
+    # cronjobs, plugin-manager and plugin-registry. Without one, the system
+    # trust store is used. Either inline (the chart creates a Secret) ...
+    caCert: ""
+    #  caCert: |
+    #    -----BEGIN CERTIFICATE-----
+    #    ...
+    #    -----END CERTIFICATE-----
+    # ... or from an existing Secret (takes precedence over caCert).
+    existingSecret: ""
+    existingSecretKey: "ca.crt"
+    # Encrypt but do not verify the Redis server certificates. Not recommended.
+    insecureSkipVerify: false
   # Redis Sentinel (high availability) configuration.
   # Sentinel mode is enabled simply by providing sentinel.nodes below. When set,
   # REDIS_URI is generated using the "redis-sentinel://" scheme for ALL workloads
   # (backend, plugins-manager, plugins-registry, cronjobs):
   #   redis-sentinel://[auth@]host1:port,host2:port,...?master=<masterSet>
   # The client queries the Sentinels, which return the current master address.
-  # TLS still applies as soon as a REDIS_CA_CERT is provided (inject it via
-  # backend.extraSecretEnvVars). The host/port/database fields above are ignored
-  # when sentinel.nodes is set.
+  # Sentinel is TLS-only: connections are always encrypted, and verified
+  # against the CA from externalRedis.tls (see above). The host/port fields
+  # above are ignored and not rendered when sentinel.nodes is set.
   sentinel:
     # Name of the monitored master set (must match the Sentinel configuration).
     masterSet: "mymaster"

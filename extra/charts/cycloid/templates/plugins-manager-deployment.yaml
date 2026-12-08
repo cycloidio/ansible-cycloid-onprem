@@ -160,20 +160,7 @@ spec:
                 secretKeyRef:
                   name: {{ template "cycloid.mysqlSecretName" . }}
                   key: mysql-password
-            - name: REDIS_HOST
-              value: {{ include "cycloid.redisHost" . | quote }}
-            - name: REDIS_PORT
-              value: {{ include "cycloid.redisPort" . | quote }}
-            - name: REDIS_DB
-              value: {{ include "cycloid.redisDatabase" . | quote }}
-            - name: REDIS_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: {{ template "cycloid.redisSecretName" . }}
-                  key: redis-password
-                  optional: true
-            - name: PLUGIN_MANAGER_REDIS_URI
-              value: {{ include "cycloid.redisUri" . | quote }}
+            {{- include "cycloid.redisEnv" (dict "ctx" . "prefix" "PLUGIN_MANAGER_") | nindent 12 }}
 
             # Polling configuration
             {{- with .Values.plugins.pluginManager.polling }}
@@ -201,21 +188,8 @@ spec:
               value: {{ .Values.plugins.pluginManager.deployReadyTimeout | quote }}
             {{- end }}
 
-            # Check if user defined a custom redis cert
-            {{- $hasRedisCert := false }}
-            {{- range .Values.backend.extraSecretEnvVars }}
-              {{- if eq .envName "REDIS_CA_CERT" }}
-                {{- $hasRedisCert = true }}
-              {{- end }}
-            {{- end }}
-            # If redis local and no custom redis cert, add the default
-            {{- if and .Values.redis.enabled (not $hasRedisCert) }}
-            - name: "PLUGIN_MANAGER_REDIS_CA_CERT"
-              valueFrom:
-                secretKeyRef:
-                  name: cycloid-redis-crt
-                  key: ca.crt
-            {{- end }}
+            {{- include "cycloid.extraEnvVars" .Values.plugins.pluginManager | nindent 12 }}
+            {{- include "cycloid.extraSecretEnvVars" .Values.plugins.pluginManager | nindent 12 }}
 
           ports:
             - containerPort: 4000

@@ -43,3 +43,12 @@
   echo "Visit http://127.0.0.1:8080 to use your application"
   kubectl --namespace {{ .Release.Namespace }} port-forward $POD_NAME 8080:$CONTAINER_PORT
 {{- end }}
+{{- if include "cycloid.redisSentinelMode" . }}
+{{- $redisCA := include "cycloid.redisTLSEnv" (dict "ctx" . "prefix" "PLUGIN_MANAGER_") }}
+{{- if not (or (contains "REDIS_CA_CERT" $redisCA) (contains "REDIS_INSECURE_SKIP_TLS" $redisCA)) }}
+
+WARNING: Redis Sentinel is always reached over TLS. No Redis CA is configured
+(externalRedis.tls.existingSecret / externalRedis.tls.caCert), so the Redis
+certificates will be verified against the system trust store.
+{{- end }}
+{{- end }}

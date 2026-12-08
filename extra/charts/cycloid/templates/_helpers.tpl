@@ -201,7 +201,20 @@ Return the Redis Secret Name
 {{- end -}}
 
 {{/*
-Return the Redis schema
+Return "true" when the external Redis is reached through Sentinel
+(externalRedis.sentinel.nodes is non-empty), empty otherwise.
+*/}}
+{{- define "cycloid.redisSentinelMode" -}}
+{{- if and (not .Values.redis.enabled) .Values.externalRedis.enabled .Values.externalRedis.sentinel.nodes -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{/*
+Return the Redis schema (standalone mode only; Sentinel is always TLS).
+rediss:// when redis.tls.enabled OR externalRedis.tls.enabled. redis.tls.enabled
+defaults to true, so a plaintext external Redis also needs
+redis.tls.enabled=false. Kept as is: existing external installs rely on it.
 */}}
 {{- define "cycloid.redisSchema" -}}
 {{- if or .Values.redis.tls.enabled .Values.externalRedis.tls.enabled -}}
@@ -214,13 +227,134 @@ Return the Redis schema
 
 {{/*
 Return the Redis username and password for authentication
+  - bundled Redis: password only, when redis.auth.enabled.
+  - external Redis (redis.auth.* is ignored):
+      - externalRedis.auth.enabled: <username>:<password> (Redis ACL user)
+      - otherwise, when a password is configured (externalRedis.password,
+        externalRedis.auth.password or externalRedis.existingSecret):
+        password only
+      - otherwise: no credentials
 */}}
 {{- define "cycloid.redisUserAuth" -}}
-  {{- if .Values.redis.auth.enabled -}}
-    :$(REDIS_PASSWORD)@
+  {{- if .Values.redis.enabled -}}
+    {{- if .Values.redis.auth.enabled -}}
+      :$(REDIS_PASSWORD)@
+    {{- end -}}
   {{- else if .Values.externalRedis.auth.enabled -}}
       {{ .Values.externalRedis.auth.username }}:$(REDIS_PASSWORD)@
+  {{- else if or .Values.externalRedis.password .Values.externalRedis.auth.password .Values.externalRedis.existingSecret -}}
+      :$(REDIS_PASSWORD)@
   {{- end -}}
+{{- end -}}
+
+{{/*
+Return the name of the Secret the chart creates for an inline
+externalRedis.tls.caCert.
+*/}}
+{{- define "cycloid.externalRedisCASecretName" -}}
+{{- printf "%s-externalredis-ca" (include "cycloid.fullname" .) | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+
+{{/*
+Render the Redis TLS environment variables of one workload.
+Single source of truth for every workload that talks to Redis (backend,
+task-manager, cronjobs, plugin-manager, plugin-registry).
+
+Takes a dict:
+  ctx:    the root context
+  prefix: "" for the backend binaries, "PLUGIN_MANAGER_" / "PLUGIN_REGISTRY_"
+          for the plugin services
+
+CA certificate (<prefix>REDIS_CA_CERT), first match wins:
+  1. REDIS_CA_CERT declared in backend.extraSecretEnvVars. The backend
+     workloads already get it from there, so it is not repeated for them;
+     the plugin services get the same Secret under their own variable name.
+  2. externalRedis.tls.existingSecret / externalRedis.tls.caCert (external Redis)
+  3. the bundled Redis CA, cycloid-redis-crt (bundled Redis)
+
+Skip verification (<prefix>REDIS_INSECURE_SKIP_TLS): REDIS_INSECURE_SKIP_TLS in
+backend.extraEnvVars, else externalRedis.tls.insecureSkipVerify. Same
+de-duplication rule as the CA for the backend workloads.
+*/}}
+{{- define "cycloid.redisTLSEnv" -}}
+{{- $ctx := .ctx -}}
+{{- $prefix := .prefix | default "" -}}
+{{- $isBackend := eq $prefix "" -}}
+{{- $userCA := dict -}}
+{{- range $ctx.Values.backend.extraSecretEnvVars -}}
+  {{- if eq .envName "REDIS_CA_CERT" -}}
+    {{- $userCA = . -}}
+  {{- end -}}
+{{- end -}}
+{{- $caName := "" -}}
+{{- $caKey := "" -}}
+{{- if $userCA -}}
+  {{- if not $isBackend -}}
+    {{- $caName = $userCA.secretName -}}
+    {{- $caKey = $userCA.secretKey -}}
+  {{- end -}}
+{{- else if not $ctx.Values.redis.enabled -}}
+  {{- if $ctx.Values.externalRedis.tls.existingSecret -}}
+    {{- $caName = $ctx.Values.externalRedis.tls.existingSecret -}}
+    {{- $caKey = $ctx.Values.externalRedis.tls.existingSecretKey | default "ca.crt" -}}
+  {{- else if $ctx.Values.externalRedis.tls.caCert -}}
+    {{- $caName = include "cycloid.externalRedisCASecretName" $ctx -}}
+    {{- $caKey = "ca.crt" -}}
+  {{- end -}}
+{{- else -}}
+  {{- $caName = "cycloid-redis-crt" -}}
+  {{- $caKey = "ca.crt" -}}
+{{- end -}}
+{{- if $caName }}
+- name: {{ printf "%sREDIS_CA_CERT" $prefix | quote }}
+  valueFrom:
+    secretKeyRef:
+      name: {{ $caName }}
+      key: {{ $caKey }}
+{{- end }}
+{{- $extraEnv := $ctx.Values.backend.extraEnvVars | default dict -}}
+{{- $insecure := "" -}}
+{{- if hasKey $extraEnv "REDIS_INSECURE_SKIP_TLS" -}}
+  {{- if not $isBackend -}}
+    {{- $insecure = printf "%v" (get $extraEnv "REDIS_INSECURE_SKIP_TLS") -}}
+  {{- end -}}
+{{- else if and (not $ctx.Values.redis.enabled) $ctx.Values.externalRedis.tls.insecureSkipVerify -}}
+  {{- $insecure = "true" -}}
+{{- end -}}
+{{- if $insecure }}
+- name: {{ printf "%sREDIS_INSECURE_SKIP_TLS" $prefix | quote }}
+  value: {{ $insecure | quote }}
+{{- end }}
+{{- end -}}
+
+{{/*
+Render the Redis environment variables of one workload: connection,
+credentials, URI and TLS. See cycloid.redisTLSEnv for the dict it takes; it
+also accepts "db" to override the database (plugin-registry instances).
+
+REDIS_HOST / REDIS_PORT are only rendered in standalone mode, where the URI
+references them; in Sentinel mode the URI carries the Sentinel addresses.
+*/}}
+{{- define "cycloid.redisEnv" -}}
+{{- $ctx := .ctx -}}
+{{- $prefix := .prefix | default "" -}}
+{{- if not (include "cycloid.redisSentinelMode" $ctx) }}
+- name: "REDIS_HOST"
+  value: {{ include "cycloid.redisHost" $ctx | quote }}
+- name: "REDIS_PORT"
+  value: {{ include "cycloid.redisPort" $ctx | quote }}
+{{- end }}
+- name: "REDIS_DB"
+  value: {{ .db | default (include "cycloid.redisDatabase" $ctx) | quote }}
+- name: "REDIS_PASSWORD"
+  valueFrom:
+    secretKeyRef:
+      name: {{ include "cycloid.redisSecretName" $ctx }}
+      key: redis-password
+      optional: true
+- name: {{ printf "%sREDIS_URI" $prefix | quote }}
+  value: {{ include "cycloid.redisUri" $ctx | quote }}
+{{- include "cycloid.redisTLSEnv" . }}
 {{- end -}}
 
 {{/*
@@ -243,14 +377,16 @@ Return the Redis URI
 Two forms are generated:
   - Sentinel (externalRedis.sentinel.nodes is non-empty):
       redis-sentinel://[auth@]host1:port,host2:port,...?master=<masterSet>
-    The backend parses this via asynq into a RedisFailoverClientOpt. TLS is
-    applied on top as soon as a REDIS_CA_CERT is provided (the redis-sentinel
-    scheme is treated as TLS-secured by the backend).
+    The backend parses this via asynq into a RedisFailoverClientOpt.
+    Sentinel is TLS-only: the backend always connects to it over TLS, whatever
+    externalRedis.tls.enabled says. The CA (cycloid.redisTLSEnv) only decides
+    what the server certificate is verified against (custom CA, or the system
+    trust store when none is given).
   - Standalone (default): rediss?://[auth@]$(REDIS_HOST):$(REDIS_PORT)/$(REDIS_DB)
 */}}
 {{- define "cycloid.redisUri" -}}
 {{- $redisAuth := include "cycloid.redisUserAuth" . -}}
-{{- if and (not .Values.redis.enabled) .Values.externalRedis.enabled .Values.externalRedis.sentinel.nodes -}}
+{{- if include "cycloid.redisSentinelMode" . -}}
         {{- $addrs := include "cycloid.redisSentinelAddrs" . -}}
         {{- $master := .Values.externalRedis.sentinel.masterSet | default "mymaster" -}}
         {{- printf "redis-sentinel://%s%s?master=%s" $redisAuth $addrs $master -}}
