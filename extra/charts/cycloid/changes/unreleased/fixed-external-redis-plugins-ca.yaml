@@ -1,0 +1,6 @@
+kind: Fixed
+body: 'External Redis: plugin-manager and plugin-registry now get the Redis CA (PLUGIN_MANAGER_REDIS_CA_CERT / PLUGIN_REGISTRY_REDIS_CA_CERT) like the backend workloads, so they can connect to an external TLS Redis or Sentinel with a private CA. A REDIS_CA_CERT already declared in backend.extraSecretEnvVars is passed to them as-is. The Redis environment of every workload now comes from one helper (cycloid.redisEnv). In Sentinel mode REDIS_HOST / REDIS_PORT are no longer rendered.'
+time: 2026-12-08T12:54:29.000000+01:00
+custom:
+    Ref: Pull
+    RefID: "338"
