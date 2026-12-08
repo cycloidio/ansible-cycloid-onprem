@@ -1,6 +1,0 @@
-kind: Fixed
-body: 'External Redis auth: redis.auth.enabled is no longer applied when redis.enabled=false, so externalRedis.auth.enabled + username now works without also setting redis.auth.enabled=false. Without externalRedis.auth.enabled, the password alone is sent when externalRedis.password, externalRedis.auth.password or externalRedis.existingSecret is set. externalRedis.auth.password is now used (it takes precedence over externalRedis.password). The chart-created external Redis password Secret is now named after the release fullname, as the workloads expect: with a release name that does not contain "cycloid", the workloads read a Secret that did not exist and REDIS_PASSWORD was left empty.'
-time: 2026-12-08T12:54:29.000000+01:00
-custom:
-    Ref: Pull
-    RefID: "338"
