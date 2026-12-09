@@ -31,6 +31,10 @@ spec:
     metadata:
       labels:
         {{- include "plugins.pluginManager.selectorLabels" . | nindent 8 }}
+      annotations:
+        # Restarted when a helm upgrade rotates the registry credentials: its startup
+        # reconcile rebuilds every plugin's image pull credentials from the current ones
+        checksum/registry-credentials: {{ include "plugins.registryCredentialsChecksum" . }}
     spec:
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:

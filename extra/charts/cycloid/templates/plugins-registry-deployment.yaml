@@ -50,6 +50,10 @@ spec:
       labels:
         app.kubernetes.io/name: {{ $instanceFullname }}
         app.kubernetes.io/instance: {{ $.Release.Name }}
+      annotations:
+        # The registry credentials are read as env vars at startup: restart the
+        # instance when a helm upgrade changes them, or it keeps serving the old ones
+        checksum/registry-credentials: {{ include "plugins.pluginRegistry.instanceCredentials" (dict "ctx" $ "instance" $instance) | sha256sum }}
     spec:
       {{- with $.Values.imagePullSecrets }}
       imagePullSecrets:

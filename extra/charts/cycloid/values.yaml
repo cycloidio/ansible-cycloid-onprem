@@ -865,6 +865,12 @@ plugins:
     #   3. existingSecret: reference an existing Kubernetes Secret that contains
     #      REGISTRY_URI, REGISTRY_USERNAME, and REGISTRY_PASSWORD keys.
     #
+    # Rotating the credentials of option 2 or 3: a helm upgrade that changes them
+    # restarts the plugin-registry instance and the plugin-manager, which then
+    # refreshes the image pull credentials of every installed plugin (needs a
+    # backend that includes ENG-568). With existingSecret, update the Secret first,
+    # then run helm upgrade: a change to the Secret alone restarts nothing.
+    #
     # Example:
     #   instances:
     #     default:

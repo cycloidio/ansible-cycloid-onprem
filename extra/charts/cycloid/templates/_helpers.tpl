@@ -962,3 +962,45 @@ spec:
       {{- end }}
     {{- end }}
 {{- end -}}
+
+{{/*
+plugins.pluginRegistry.instanceCredentials renders the image registry credentials a
+plugin-registry instance serves, for checksums only. Takes (dict "ctx" $ "instance" $instance).
+- use_local_registry: the in-cluster Docker Registry credentials are generated once by the
+  chart and never rotated through the values, so they are left out (an install would
+  otherwise checksum an empty Secret, then the generated one, and restart the pods once).
+- Inline registry_uri / registry_username / registry_password: the values.
+- existingSecret: the Secret's data, read with lookup. A change made to that Secret is only
+  seen at the next helm upgrade; lookup is empty with helm template / --dry-run.
+*/}}
+{{- define "plugins.pluginRegistry.instanceCredentials" -}}
+{{- $instance := .instance -}}
+{{- $useLocal := true -}}
+{{- if hasKey $instance "use_local_registry" -}}
+  {{- $useLocal = $instance.use_local_registry -}}
+{{- end -}}
+{{- if not $useLocal -}}
+  {{- if hasKey $instance "existingSecret" -}}
+    {{- $secret := lookup "v1" "Secret" .ctx.Release.Namespace $instance.existingSecret -}}
+    {{- if $secret -}}
+      {{- toJson (pick ($secret.data | default dict) "REGISTRY_URI" "REGISTRY_USERNAME" "REGISTRY_PASSWORD") -}}
+    {{- end -}}
+  {{- else -}}
+    {{- toJson (dict "uri" ($instance.registry_uri | default "") "username" ($instance.registry_username | default "") "password" ($instance.registry_password | default "")) -}}
+  {{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+plugins.registryCredentialsChecksum is the checksum of the image registry credentials of
+every plugin-registry instance. It is set on the plugin-manager pods so a helm upgrade that
+rotates them restarts the plugin-manager, whose startup reconcile then rebuilds every
+plugin's image pull credentials from the current ones (ENG-568).
+*/}}
+{{- define "plugins.registryCredentialsChecksum" -}}
+{{- $creds := list -}}
+{{- range $name, $instance := .Values.plugins.pluginRegistry.instances -}}
+  {{- $creds = append $creds (printf "%s=%s" $name (include "plugins.pluginRegistry.instanceCredentials" (dict "ctx" $ "instance" $instance))) -}}
+{{- end -}}
+{{- join "\n" $creds | sha256sum -}}
+{{- end -}}
