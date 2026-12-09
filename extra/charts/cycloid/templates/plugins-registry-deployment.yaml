@@ -53,7 +53,7 @@ spec:
       annotations:
         # The registry credentials are read as env vars at startup: restart the
         # instance when a helm upgrade changes them, or it keeps serving the old ones
-        checksum/registry-credentials: {{ include "plugins.pluginRegistry.instanceCredentials" (dict "ctx" $ "instance" $instance) | sha256sum }}
+        checksum/registry-credentials: {{ include "plugins.pluginRegistry.credentialsChecksum" (dict "ctx" $ "instance" $instance) }}
     spec:
       {{- with $.Values.imagePullSecrets }}
       imagePullSecrets:
