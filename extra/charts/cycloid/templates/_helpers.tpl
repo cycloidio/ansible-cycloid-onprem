@@ -967,21 +967,20 @@ spec:
 plugins.pluginRegistry.credentialsChecksum is the checksum/registry-credentials annotation
 of a plugin-registry instance, which reads its image registry credentials as env vars at
 startup: a change restarts it, or it would keep serving the old ones (ENG-568).
-Takes (dict "ctx" $ "instance" $instance). It covers:
-- use_local_registry: the in-cluster registry URI and username, or the content of
-  dockerRegistry.existingSecret. The password the chart generates is left out: it is created
-  once and kept (hashing it would restart the pods once, at the first upgrade after install).
-  Deleting that Secret to get a new password therefore needs a restart of the instance, or a
-  credentialsRevision bump.
-- Inline registry_uri / registry_username / registry_password: the values.
-- existingSecret: the Secret's data, read with lookup.
-- credentialsRevision: bump it to force a restart. lookup finds nothing under helm template
-  (ArgoCD), helm diff or --dry-run, so a change made to an existing Secret is only seen at the
-  next helm upgrade run against the cluster, never under helm template, and helm diff shows
-  a checksum change on every run for these instances.
-The content is salted with the release namespace and name. That only defeats precomputed
-tables: both are visible on the pod, so whoever can read pods can still try a dictionary
-against a weak inline password. Use a strong one.
+Takes (dict "ctx" $ "instance" $instance). No password goes into it, not even hashed: the
+annotation is readable by whoever can read pods, who could then guess a weak password
+offline. It covers:
+- Inline registry_uri / registry_username: the values. A registry_password change alone is
+  not seen: bump credentialsRevision with it.
+- existingSecret (here, or dockerRegistry.existingSecret for use_local_registry): the
+  Secret's uid and resourceVersion, read with lookup, which change with its content. lookup
+  finds nothing under helm template (ArgoCD), helm diff or --dry-run: a change to the Secret
+  is only seen at the next helm upgrade run against the cluster, never under helm template,
+  and helm diff shows a checksum change on every run for these instances.
+- use_local_registry without existingSecret: the in-cluster registry URI and username. Its
+  generated password is kept across upgrades; deleting its Secret to get a new one needs a
+  restart of the instance, or a credentialsRevision bump.
+- credentialsRevision: bump it to force a restart.
 */}}
 {{- define "plugins.pluginRegistry.credentialsChecksum" -}}
 {{- $ctx := .ctx -}}
@@ -1001,16 +1000,18 @@ against a weak inline password. Use a strong one.
 {{- else if hasKey $instance "existingSecret" -}}
   {{- $secretName = $instance.existingSecret -}}
 {{- else -}}
-  {{- $creds = dict "uri" ($instance.registry_uri | default "") "username" ($instance.registry_username | default "") "password" ($instance.registry_password | default "") -}}
+  {{- $creds = dict "uri" ($instance.registry_uri | default "") "username" ($instance.registry_username | default "") -}}
 {{- end -}}
 {{- if $secretName -}}
+  {{- $_ := set $creds "secret" $secretName -}}
   {{- $secret := lookup "v1" "Secret" $ctx.Release.Namespace $secretName -}}
   {{- if $secret -}}
-    {{- $creds = pick ($secret.data | default dict) "REGISTRY_URI" "REGISTRY_USERNAME" "REGISTRY_PASSWORD" -}}
+    {{- $_ := set $creds "uid" $secret.metadata.uid -}}
+    {{- $_ := set $creds "resourceVersion" $secret.metadata.resourceVersion -}}
   {{- end -}}
 {{- end -}}
 {{- if hasKey $instance "credentialsRevision" -}}
   {{- $_ := set $creds "revision" (toString $instance.credentialsRevision) -}}
 {{- end -}}
-{{- printf "%s/%s/%s" $ctx.Release.Namespace $ctx.Release.Name (toJson $creds) | sha256sum -}}
+{{- toJson $creds | sha256sum -}}
 {{- end -}}
