@@ -873,13 +873,20 @@ plugins:
     #
     # Rotating the credentials: the plugin-registry instance reads them at startup,
     # and a helm upgrade restarts it when its registry_uri / registry_username or its
-    # credentialsRevision change. The password is not watched (it would show on the
-    # pod, even hashed): when you change registry_password, bump credentialsRevision
-    # in the same change. The plugin-manager then refreshes the image pull
-    # credentials of an installed plugin when its image pull fails (needs a backend
-    # that includes ENG-568).
+    # credentialsRevision change.
+    #
+    # IMPORTANT: a change of registry_password ALONE does NOT restart the instance.
+    # The password is not watched (it would show on the pod, even hashed), so the
+    # instance would keep serving the old password (401 on image push and pull).
+    # Always bump credentialsRevision in the same change as registry_password.
+    #
+    # The plugin-manager then refreshes the image pull credentials of an installed
+    # plugin when its image pull fails (needs a backend that includes ENG-568).
     # With existingSecret (here or dockerRegistry.existingSecret), update the Secret
     # first, then run helm upgrade: a change to the Secret alone restarts nothing.
+    # The instance restarts on any write to that Secret (its resourceVersion), even
+    # one that does not touch the credentials, such as labels or annotations added by
+    # a controller like External Secrets: harmless, the credentials stay the same.
     # Under helm template (e.g. ArgoCD) the chart cannot read the Secret: bump
     # credentialsRevision on the instance to restart it. For the same reason helm
     # diff / --dry-run show a checksum change on every run for such instances.
