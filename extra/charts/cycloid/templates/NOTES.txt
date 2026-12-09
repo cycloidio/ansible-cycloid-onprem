@@ -52,3 +52,10 @@ WARNING: Redis Sentinel is always reached over TLS. No Redis CA is configured
 certificates will be verified against the system trust store.
 {{- end }}
 {{- end }}
+{{- if and .Values.plugins.enabled .Values.plugins.dockerRegistry.enabled .Values.plugins.dockerRegistry.existingSecret (eq .Values.plugins.deploymentRuntime "k8s") (not .Values.plugins.dockerRegistry.existingPullSecret) (not .Values.plugins.k8s.imagePullSecrets) }}
+
+WARNING: plugins.dockerRegistry.existingSecret is set without
+plugins.dockerRegistry.existingPullSecret or plugins.k8s.imagePullSecrets: the chart
+creates no pull Secret, so the pods the plugin-registry starts to validate a published
+plugin cannot pull its image.
+{{- end }}

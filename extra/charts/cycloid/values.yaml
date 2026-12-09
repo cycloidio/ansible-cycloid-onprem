@@ -770,9 +770,12 @@ plugins:
     username: "cycloid"
     # Use an existing Kubernetes Secret for docker-registry credentials instead of
     # auto-generating one. When set, the chart will not create the registry secret.
-    # Set it when the chart is rendered with helm template (e.g. ArgoCD): the chart
-    # then cannot read back the password it generated, and draws a new one at every
-    # render.
+    # Set it, together with existingPullSecret, when the chart is rendered with helm
+    # template (e.g. ArgoCD): the chart then cannot read back the password it
+    # generated, and draws a new one at every render.
+    # With existingSecret the chart creates no pull Secret either: on the k8s runtime,
+    # set existingPullSecret (or plugins.k8s.imagePullSecrets), or the pods the
+    # plugin-registry starts to validate a published plugin cannot pull its image.
     # The secret must contain the following keys:
     #   - REGISTRY_URI
     #   - REGISTRY_USERNAME
@@ -875,7 +878,8 @@ plugins:
     # With existingSecret (here or dockerRegistry.existingSecret), update the Secret
     # first, then run helm upgrade: a change to the Secret alone restarts nothing.
     # Under helm template (e.g. ArgoCD) the chart cannot read the Secret: bump
-    # credentialsRevision on the instance to restart it.
+    # credentialsRevision on the instance to restart it. For the same reason helm
+    # diff / --dry-run show a checksum change on every run for such instances.
     #
     # Example:
     #   instances:
