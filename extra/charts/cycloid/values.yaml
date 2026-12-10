@@ -768,8 +768,19 @@ plugins:
       pullPolicy: Always
     # Username for htpasswd authentication on the Docker Registry.
     username: "cycloid"
+    # To change the auto-generated password, delete the generated Secret and run helm
+    # upgrade: the chart draws a new password and rebuilds the htpasswd line with it.
+    # Do not edit REGISTRY_PASSWORD alone in that Secret: the plugin-registry would
+    # use the new password while the registry still checks the old htpasswd line,
+    # and publishing a plugin would fail.
     # Use an existing Kubernetes Secret for docker-registry credentials instead of
     # auto-generating one. When set, the chart will not create the registry secret.
+    # Set it, together with existingPullSecret, when the chart is rendered with helm
+    # template (e.g. ArgoCD): the chart then cannot read back the password it
+    # generated, and draws a new one at every render.
+    # With existingSecret the chart creates no pull Secret either: on the k8s runtime,
+    # set existingPullSecret (or plugins.k8s.imagePullSecrets), or the pods the
+    # plugin-registry starts to validate a published plugin cannot pull its image.
     # The secret must contain the following keys:
     #   - REGISTRY_URI
     #   - REGISTRY_USERNAME
@@ -864,6 +875,14 @@ plugins:
     #      A dedicated Kubernetes Secret will be created for this instance.
     #   3. existingSecret: reference an existing Kubernetes Secret that contains
     #      REGISTRY_URI, REGISTRY_USERNAME, and REGISTRY_PASSWORD keys.
+    #
+    # Rotating the credentials: change them (the values below, or the content of the
+    # existingSecret) and apply. No restart is needed: the plugin-registry instance
+    # reads them from its Secret, mounted as files, at each use, and Kubernetes
+    # updates those files within a minute or two. The plugin-manager then refreshes
+    # the image pull credentials of an installed plugin when its image pull fails.
+    # Both need a backend that includes ENG-568; with an older one, restart the
+    # plugin-registry instance after a rotation.
     #
     # Example:
     #   instances:

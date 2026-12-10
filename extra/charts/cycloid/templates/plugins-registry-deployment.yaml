@@ -160,6 +160,11 @@ spec:
                 secretKeyRef:
                   name: {{ $registrySecretName }}
                   key: REGISTRY_PASSWORD
+            # The same Secret mounted as files, read at each use: a rotation of the
+            # credentials is followed without a restart (the kubelet updates the files).
+            # The env vars above stay the fallback, and what an older backend reads
+            - name: PLUGIN_REGISTRY_DOCKER_REGISTRY_CREDENTIALS_DIR
+              value: /etc/cycloid/docker-registry
             {{- include "cycloid.extraEnvVars" $.Values.plugins.pluginRegistry | nindent 12 }}
             {{- include "cycloid.extraSecretEnvVars" $.Values.plugins.pluginRegistry | nindent 12 }}
           ports:
@@ -167,6 +172,14 @@ spec:
               protocol: TCP
           resources:
             {{- toYaml $.Values.plugins.pluginRegistry.resources | nindent 12 }}
+          volumeMounts:
+            - name: docker-registry-credentials
+              mountPath: /etc/cycloid/docker-registry
+              readOnly: true
+      volumes:
+        - name: docker-registry-credentials
+          secret:
+            secretName: {{ $registrySecretName }}
 ---
 apiVersion: v1
 kind: Service
