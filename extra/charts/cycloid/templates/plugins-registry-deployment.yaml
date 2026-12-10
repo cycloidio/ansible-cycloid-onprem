@@ -50,10 +50,6 @@ spec:
       labels:
         app.kubernetes.io/name: {{ $instanceFullname }}
         app.kubernetes.io/instance: {{ $.Release.Name }}
-      annotations:
-        # The registry credentials are read as env vars at startup: restart the
-        # instance when a helm upgrade changes them, or it keeps serving the old ones
-        checksum/registry-credentials: {{ include "plugins.pluginRegistry.credentialsChecksum" (dict "ctx" $ "instance" $instance) }}
     spec:
       {{- with $.Values.imagePullSecrets }}
       imagePullSecrets:
@@ -164,6 +160,11 @@ spec:
                 secretKeyRef:
                   name: {{ $registrySecretName }}
                   key: REGISTRY_PASSWORD
+            # The same Secret mounted as files, read at each use: a rotation of the
+            # credentials is followed without a restart (the kubelet updates the files).
+            # The env vars above stay the fallback, and what an older backend reads
+            - name: PLUGIN_REGISTRY_DOCKER_REGISTRY_CREDENTIALS_DIR
+              value: /etc/cycloid/docker-registry
             {{- include "cycloid.extraEnvVars" $.Values.plugins.pluginRegistry | nindent 12 }}
             {{- include "cycloid.extraSecretEnvVars" $.Values.plugins.pluginRegistry | nindent 12 }}
           ports:
@@ -171,6 +172,14 @@ spec:
               protocol: TCP
           resources:
             {{- toYaml $.Values.plugins.pluginRegistry.resources | nindent 12 }}
+          volumeMounts:
+            - name: docker-registry-credentials
+              mountPath: /etc/cycloid/docker-registry
+              readOnly: true
+      volumes:
+        - name: docker-registry-credentials
+          secret:
+            secretName: {{ $registrySecretName }}
 ---
 apiVersion: v1
 kind: Service

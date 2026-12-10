@@ -871,25 +871,13 @@ plugins:
     #   3. existingSecret: reference an existing Kubernetes Secret that contains
     #      REGISTRY_URI, REGISTRY_USERNAME, and REGISTRY_PASSWORD keys.
     #
-    # Rotating the credentials: the plugin-registry instance reads them at startup,
-    # and a helm upgrade restarts it when its registry_uri / registry_username or its
-    # credentialsRevision change.
-    #
-    # IMPORTANT: a change of registry_password ALONE does NOT restart the instance.
-    # The password is not watched (it would show on the pod, even hashed), so the
-    # instance would keep serving the old password (401 on image push and pull).
-    # Always bump credentialsRevision in the same change as registry_password.
-    #
-    # The plugin-manager then refreshes the image pull credentials of an installed
-    # plugin when its image pull fails (needs a backend that includes ENG-568).
-    # With existingSecret (here or dockerRegistry.existingSecret), update the Secret
-    # first, then run helm upgrade: a change to the Secret alone restarts nothing.
-    # The instance restarts on any write to that Secret (its resourceVersion), even
-    # one that does not touch the credentials, such as labels or annotations added by
-    # a controller like External Secrets: harmless, the credentials stay the same.
-    # Under helm template (e.g. ArgoCD) the chart cannot read the Secret: bump
-    # credentialsRevision on the instance to restart it. For the same reason helm
-    # diff / --dry-run show a checksum change on every run for such instances.
+    # Rotating the credentials: change them (the values below, or the content of the
+    # existingSecret) and apply. No restart is needed: the plugin-registry instance
+    # reads them from its Secret, mounted as files, at each use, and Kubernetes
+    # updates those files within a minute or two. The plugin-manager then refreshes
+    # the image pull credentials of an installed plugin when its image pull fails.
+    # Both need a backend that includes ENG-568; with an older one, restart the
+    # plugin-registry instance after a rotation.
     #
     # Example:
     #   instances:
@@ -900,16 +888,12 @@ plugins:
     #       registry_uri: "my-registry.example.com:5000"
     #       registry_username: "user"
     #       registry_password: "pass"
-    #       # Bump with every registry_password change, to restart the instance.
-    #       credentialsRevision: "1"
     #       # MySQL database and Redis DB must be created/reserved beforehand.
     #       databaseName: "plugin_registry_external"
     #       redisDatabase: "2"
     #     from-secret:
     #       use_local_registry: false
     #       existingSecret: "my-registry-secret"
-    #       # Bump to restart the instance after rotating the Secret (helm template / ArgoCD).
-    #       credentialsRevision: "1"
     #       # MySQL database and Redis DB must be created/reserved beforehand.
     #       databaseName: "plugin_registry_fromsecret"
     #       redisDatabase: "3"
