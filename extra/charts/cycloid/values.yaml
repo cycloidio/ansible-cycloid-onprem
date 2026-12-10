@@ -768,6 +768,11 @@ plugins:
       pullPolicy: Always
     # Username for htpasswd authentication on the Docker Registry.
     username: "cycloid"
+    # To change the auto-generated password, delete the generated Secret and run helm
+    # upgrade: the chart draws a new password and rebuilds the htpasswd line with it.
+    # Do not edit REGISTRY_PASSWORD alone in that Secret: the plugin-registry would
+    # use the new password while the registry still checks the old htpasswd line,
+    # and publishing a plugin would fail.
     # Use an existing Kubernetes Secret for docker-registry credentials instead of
     # auto-generating one. When set, the chart will not create the registry secret.
     # Set it, together with existingPullSecret, when the chart is rendered with helm
