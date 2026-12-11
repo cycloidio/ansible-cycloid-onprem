@@ -592,9 +592,14 @@ extra volumes the user may have specified.
             name: {{ printf "%s-extra-ca" (include "cycloid.name" .) | trunc 63 | trimSuffix "-" }}
       {{- end }}
       {{- if .Values.backend.outboundClientCertificates }}
+        {{- /* The mapping comes from the pod's own annotation: each pod keeps the one it
+        was created with, in step with the Secrets it mounts, until it is replaced */}}
         - name: outbound-client-certificates
-          configMap:
-            name: {{ include "backend.outboundClientCertificates.configMapName" . }}
+          downwardAPI:
+            items:
+              - path: certificates.yaml
+                fieldRef:
+                  fieldPath: {{ printf "metadata.annotations['%s']" (include "backend.outboundClientCertificates.annotation" .) }}
         {{- range $i, $secretName := (include "backend.outboundClientCertificates.secretNames" . | fromJsonArray) }}
         - name: outbound-client-cert-{{ $i }}
           secret:
@@ -618,7 +623,14 @@ Set's which additional volumes should be mounted to the container.
               mountPath: /usr/local/share/ca-certificates
               readOnly: true
           {{- end }}
-          {{- if .Values.backend.outboundClientCertificates }}
+{{- end -}}
+
+{{/*
+Mounts of the outbound client certificates, added after backend.mounts in the
+containers calling the values_ref hosts only (not in the migrations).
+*/}}
+{{- define "backend.outboundClientCertificates.mounts" -}}
+{{- if .Values.backend.outboundClientCertificates }}
             - name: outbound-client-certificates
               mountPath: /etc/cycloid/outbound-client-certificates
               readOnly: true
@@ -628,14 +640,14 @@ Set's which additional volumes should be mounted to the container.
               mountPath: /etc/cycloid/outbound-client-certs/{{ $secretName }}
               readOnly: true
             {{- end }}
-          {{- end }}
+{{- end }}
 {{- end -}}
 
 {{/*
-Name of the ConfigMap mapping hosts to the outbound client certificates.
+Pod annotation holding the file mapping hosts to the outbound client certificates.
 */}}
-{{- define "backend.outboundClientCertificates.configMapName" -}}
-{{- printf "%s-outbound-client-certs" (include "backend.fullname" .) | trunc 63 | trimSuffix "-" -}}
+{{- define "backend.outboundClientCertificates.annotation" -}}
+cycloid.io/outbound-client-certificates
 {{- end -}}
 
 {{/*

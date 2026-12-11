@@ -25,8 +25,8 @@ spec:
     metadata:
       {{- $podAnnotations := merge (deepCopy (.Values.backend.taskManager.podAnnotations | default dict)) (.Values.backend.podAnnotations | default dict) }}
       {{- if .Values.backend.outboundClientCertificates }}
-      {{- /* The mapping is read when the backend starts: restart the pods when it changes */}}
-      {{- $_ := set $podAnnotations "checksum/outbound-client-certificates" (include "backend.outboundClientCertificates.file" . | sha256sum) }}
+      {{- /* Read as a file by the backend (see backend.volumes); a change rolls the pods out */}}
+      {{- $_ := set $podAnnotations (include "backend.outboundClientCertificates.annotation" .) (include "backend.outboundClientCertificates.file" . | trim) }}
       {{- end }}
       {{- with $podAnnotations }}
       annotations:
@@ -213,6 +213,7 @@ spec:
             {{- end }}
           {{- end }}
           {{ template "backend.mounts" . }}
+          {{- include "backend.outboundClientCertificates.mounts" . }}
       {{ template "backend.volumes" . }}
       {{ template "backend.affinity" . }}
       {{ template "backend.tolerations" . }}
