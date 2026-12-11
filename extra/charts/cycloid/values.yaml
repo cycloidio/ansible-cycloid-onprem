@@ -423,6 +423,35 @@ backend:
   # The purpose is to make it easy to share volumes between containers.
   volumeMounts: []
 
+  # outboundClientCertificates lists the client certificates the backend presents to
+  # remote hosts requiring mutual TLS (mTLS). It is the identity of this Cycloid
+  # instance, shared by all its organizations: bind it, on the remote side, to a role
+  # limited to what Cycloid needs.
+  #
+  # Each entry maps host patterns to a `kubernetes.io/tls` Secret (keys `tls.crt` and
+  # `tls.key`) of the release namespace, for example one managed by cert-manager or
+  # the External Secrets Operator. The Secret is mounted in the API and task-manager
+  # pods, and a renewed certificate is picked up without a restart.
+  #
+  #   hosts:      regular expressions matching the WHOLE host name of the URL, case
+  #               insensitive ("cj-api-service" does not match
+  #               "cj-api-service.example.com"). The first entry with a matching host
+  #               wins. A host matching no entry never receives a certificate. Keep
+  #               them narrow: every matching host is called with this identity.
+  #   scopes:     features presenting the certificate. Only `forms_values_ref` (the
+  #               values_ref of StackForms) is supported, and is the default.
+  #   secretName: name of the Secret holding the certificate and its key.
+  #
+  # Only `https://` URLs can present a certificate.
+  # Requires a backend that includes ENG-571: an older one ignores this setting and
+  # presents no certificate.
+  outboundClientCertificates: []
+  #  - hosts:
+  #      - "cj-api-service"
+  #      - "cj-api-service\\.cycloid-[a-z]+\\.svc"
+  #    scopes: [forms_values_ref]
+  #    secretName: cycloid-client-tls
+
   serviceAccount:
     # Specifies whether a service account should be created
     create: false

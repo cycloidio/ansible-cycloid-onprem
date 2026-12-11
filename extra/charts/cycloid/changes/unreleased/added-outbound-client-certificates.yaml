@@ -1,0 +1,6 @@
+kind: Added
+body: 'StackForms: backend.outboundClientCertificates lists the client certificates the backend presents to remote hosts requiring mutual TLS (mTLS), for the values_ref of the forms. Each entry maps host regular expressions, matching the whole host name, to a kubernetes.io/tls Secret, mounted in the API and task-manager pods. A renewed certificate is picked up without a restart. Needs a backend that includes ENG-571; an older one ignores the setting and presents no certificate.'
+time: 2026-12-11T17:40:00.000000000+01:00
+custom:
+  Ref: Pull
+  RefID: 342

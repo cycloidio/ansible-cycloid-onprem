@@ -591,6 +591,21 @@ extra volumes the user may have specified.
           configMap:
             name: {{ printf "%s-extra-ca" (include "cycloid.name" .) | trunc 63 | trimSuffix "-" }}
       {{- end }}
+      {{- if .Values.backend.outboundClientCertificates }}
+        {{- /* The mapping comes from the pod's own annotation: each pod keeps the one it
+        was created with, in step with the Secrets it mounts, until it is replaced */}}
+        - name: outbound-client-certificates
+          downwardAPI:
+            items:
+              - path: certificates.yaml
+                fieldRef:
+                  fieldPath: {{ printf "metadata.annotations['%s']" (include "backend.outboundClientCertificates.annotation" .) }}
+        {{- range $i, $secretName := (include "backend.outboundClientCertificates.secretNames" . | fromJsonArray) }}
+        - name: outbound-client-cert-{{ $i }}
+          secret:
+            secretName: {{ $secretName | quote }}
+        {{- end }}
+      {{- end }}
 {{- end -}}
 
 {{/*
@@ -608,6 +623,62 @@ Set's which additional volumes should be mounted to the container.
               mountPath: /usr/local/share/ca-certificates
               readOnly: true
           {{- end }}
+{{- end -}}
+
+{{/*
+Mounts of the outbound client certificates, added after backend.mounts in the
+containers calling the values_ref hosts only (not in the migrations).
+*/}}
+{{- define "backend.outboundClientCertificates.mounts" -}}
+{{- if .Values.backend.outboundClientCertificates }}
+            - name: outbound-client-certificates
+              mountPath: /etc/cycloid/outbound-client-certificates
+              readOnly: true
+            {{- /* No subPath: a Secret mounted with one is never refreshed by kubelet */}}
+            {{- range $i, $secretName := (include "backend.outboundClientCertificates.secretNames" . | fromJsonArray) }}
+            - name: outbound-client-cert-{{ $i }}
+              mountPath: /etc/cycloid/outbound-client-certs/{{ $secretName }}
+              readOnly: true
+            {{- end }}
+{{- end }}
+{{- end -}}
+
+{{/*
+Pod annotation holding the file mapping hosts to the outbound client certificates.
+*/}}
+{{- define "backend.outboundClientCertificates.annotation" -}}
+cycloid.io/outbound-client-certificates
+{{- end -}}
+
+{{/*
+Names of the Secrets of the outbound client certificates, each once, as a JSON list.
+*/}}
+{{- define "backend.outboundClientCertificates.secretNames" -}}
+{{- $names := list -}}
+{{- range $i, $entry := .Values.backend.outboundClientCertificates -}}
+{{- $names = append $names (required (printf "backend.outboundClientCertificates[%d].secretName is required" $i) $entry.secretName) -}}
+{{- end -}}
+{{- $names | uniq | toJson -}}
+{{- end -}}
+
+{{/*
+Content of the file given to the backend with OUTBOUND_CLIENT_CERTIFICATES_FILE.
+*/}}
+{{- define "backend.outboundClientCertificates.file" -}}
+{{- range $i, $entry := .Values.backend.outboundClientCertificates }}
+{{- $secretName := required (printf "backend.outboundClientCertificates[%d].secretName is required" $i) $entry.secretName }}
+- name: {{ printf "%s-%d" $secretName $i | quote }}
+  hosts:
+  {{- range (required (printf "backend.outboundClientCertificates[%d].hosts is required" $i) $entry.hosts) }}
+    - {{ . | quote }}
+  {{- end }}
+  scopes:
+  {{- range ($entry.scopes | default (list "forms_values_ref")) }}
+    - {{ . | quote }}
+  {{- end }}
+  cert_file: {{ printf "/etc/cycloid/outbound-client-certs/%s/tls.crt" $secretName | quote }}
+  key_file: {{ printf "/etc/cycloid/outbound-client-certs/%s/tls.key" $secretName | quote }}
+{{- end }}
 {{- end -}}
 
 {{/*
