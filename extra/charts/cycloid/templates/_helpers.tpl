@@ -656,7 +656,7 @@ Names of the Secrets of the outbound client certificates, each once, as a JSON l
 {{- define "backend.outboundClientCertificates.secretNames" -}}
 {{- $names := list -}}
 {{- range $i, $entry := .Values.backend.outboundClientCertificates -}}
-{{- $names = append $names (required (printf "backend.outboundClientCertificates[%d].secretName is required" $i) $entry.secretName) -}}
+{{- $names = append $names (required (printf "backend.outboundClientCertificates[%d].secretName is required" $i) $entry.secretName | toString) -}}
 {{- end -}}
 {{- $names | uniq | toJson -}}
 {{- end -}}
@@ -666,7 +666,7 @@ Content of the file given to the backend with OUTBOUND_CLIENT_CERTIFICATES_FILE.
 */}}
 {{- define "backend.outboundClientCertificates.file" -}}
 {{- range $i, $entry := .Values.backend.outboundClientCertificates }}
-{{- $secretName := required (printf "backend.outboundClientCertificates[%d].secretName is required" $i) $entry.secretName }}
+{{- $secretName := required (printf "backend.outboundClientCertificates[%d].secretName is required" $i) $entry.secretName | toString }}
 - name: {{ printf "%s-%d" $secretName $i | quote }}
   hosts:
   {{- range (required (printf "backend.outboundClientCertificates[%d].hosts is required" $i) $entry.hosts) }}
