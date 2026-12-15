@@ -24,6 +24,10 @@ spec:
   template:
     metadata:
       {{- $podAnnotations := merge (deepCopy (.Values.backend.taskManager.podAnnotations | default dict)) (.Values.backend.podAnnotations | default dict) }}
+      {{- if .Values.backend.outboundClientCertificates }}
+      {{- /* Read as a file by the backend (see backend.volumes); a change rolls the pods out */}}
+      {{- $_ := set $podAnnotations (include "backend.outboundClientCertificates.annotation" .) (include "backend.outboundClientCertificates.file" . | trim) }}
+      {{- end }}
       {{- with $podAnnotations }}
       annotations:
         {{- toYaml . | nindent 8 }}
@@ -182,6 +186,10 @@ spec:
               value: {{ .Values.frontend.url | quote }}
             - name: "BACKEND_BASE_URL"
               value: {{ .Values.backend.url | quote }}
+            {{- if .Values.backend.outboundClientCertificates }}
+            - name: "OUTBOUND_CLIENT_CERTIFICATES_FILE"
+              value: "/etc/cycloid/outbound-client-certificates/certificates.yaml"
+            {{- end }}
             - name: "GIT_CLONE_DIR"
               value: "/tmp/yd-git-clones"
             - name: "CRYPTO_SIGNING_KEY"
@@ -205,6 +213,7 @@ spec:
             {{- end }}
           {{- end }}
           {{ template "backend.mounts" . }}
+          {{- include "backend.outboundClientCertificates.mounts" . }}
       {{ template "backend.volumes" . }}
       {{ template "backend.affinity" . }}
       {{ template "backend.tolerations" . }}
