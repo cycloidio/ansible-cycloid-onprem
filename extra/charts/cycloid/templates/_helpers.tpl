@@ -256,6 +256,42 @@ externalRedis.tls.caCert.
 {{- end -}}
 
 {{/*
+Return the name of the Secret holding the client certificate presented to an external
+Redis requiring one (mutual TLS), empty when there is none.
+*/}}
+{{- define "cycloid.redisClientCertSecretName" -}}
+{{- if and (not .Values.redis.enabled) .Values.externalRedis.tls.clientCertificateSecretName -}}
+{{- if and (not (include "cycloid.redisSentinelMode" .)) (ne (include "cycloid.redisSchema" . | trim) "rediss") -}}
+{{- fail "externalRedis.tls.clientCertificateSecretName requires externalRedis.tls.enabled=true: a client certificate can only be presented over TLS" -}}
+{{- end -}}
+{{- .Values.externalRedis.tls.clientCertificateSecretName -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+Volume of the client certificate presented to Redis, as a list item.
+*/}}
+{{- define "cycloid.redisClientCertVolume" -}}
+{{- with (include "cycloid.redisClientCertSecretName" .) }}
+- name: redis-client-cert
+  secret:
+    secretName: {{ . | quote }}
+{{- end }}
+{{- end -}}
+
+{{/*
+Mount of the client certificate presented to Redis, as a list item. No subPath: a
+Secret mounted with one is never refreshed by kubelet.
+*/}}
+{{- define "cycloid.redisClientCertMount" -}}
+{{- if (include "cycloid.redisClientCertSecretName" .) }}
+- name: redis-client-cert
+  mountPath: /etc/cycloid/redis-client-cert
+  readOnly: true
+{{- end }}
+{{- end -}}
+
+{{/*
 Render the Redis TLS environment variables of one workload.
 Single source of truth for every workload that talks to Redis (backend,
 task-manager, cronjobs, plugin-manager, plugin-registry).
@@ -275,6 +311,10 @@ CA certificate (<prefix>REDIS_CA_CERT), first match wins:
 Skip verification (<prefix>REDIS_INSECURE_SKIP_TLS): REDIS_INSECURE_SKIP_TLS in
 backend.extraEnvVars, else externalRedis.tls.insecureSkipVerify. Same
 de-duplication rule as the CA for the backend workloads.
+
+Client certificate (<prefix>REDIS_CLIENT_CERT_FILE / _KEY_FILE): the files of
+externalRedis.tls.clientCertificateSecretName (external Redis). A workload connecting
+to Redis also needs cycloid.redisClientCertVolume and cycloid.redisClientCertMount.
 */}}
 {{- define "cycloid.redisTLSEnv" -}}
 {{- $ctx := .ctx -}}
@@ -324,6 +364,12 @@ de-duplication rule as the CA for the backend workloads.
 {{- if $insecure }}
 - name: {{ printf "%sREDIS_INSECURE_SKIP_TLS" $prefix | quote }}
   value: {{ $insecure | quote }}
+{{- end }}
+{{- if (include "cycloid.redisClientCertSecretName" $ctx) }}
+- name: {{ printf "%sREDIS_CLIENT_CERT_FILE" $prefix | quote }}
+  value: "/etc/cycloid/redis-client-cert/tls.crt"
+- name: {{ printf "%sREDIS_CLIENT_KEY_FILE" $prefix | quote }}
+  value: "/etc/cycloid/redis-client-cert/tls.key"
 {{- end }}
 {{- end -}}
 
@@ -606,6 +652,9 @@ extra volumes the user may have specified.
             secretName: {{ $secretName | quote }}
         {{- end }}
       {{- end }}
+      {{- with (include "cycloid.redisClientCertVolume" .) }}
+        {{- . | trim | nindent 8 }}
+      {{- end }}
 {{- end -}}
 
 {{/*
@@ -697,9 +746,15 @@ Iterates over any
 extra volumes the user may have specified.
 */}}
 {{- define "backend.cronjob.volumes" -}}
-  {{- if .Values.backend.volumes }}
+  {{- $redisCert := include "cycloid.redisClientCertVolume" . -}}
+  {{- if or .Values.backend.volumes $redisCert }}
           volumes:
+    {{- if .Values.backend.volumes }}
             {{- toYaml .Values.backend.volumes | nindent 12 }}
+    {{- end }}
+    {{- if $redisCert }}
+            {{- $redisCert | trim | nindent 12 }}
+    {{- end }}
   {{- end }}
 {{- end -}}
 
@@ -707,9 +762,15 @@ extra volumes the user may have specified.
 Set's which additional volumes should be mounted to the container.
 */}}
 {{- define "backend.cronjob.mounts" -}}
-  {{- if .Values.backend.volumeMounts }}
+  {{- $redisCert := include "cycloid.redisClientCertMount" . -}}
+  {{- if or .Values.backend.volumeMounts $redisCert }}
               volumeMounts:
+    {{- if .Values.backend.volumeMounts }}
                 {{- toYaml .Values.backend.volumeMounts | nindent 16 }}
+    {{- end }}
+    {{- if $redisCert }}
+                {{- $redisCert | trim | nindent 16 }}
+    {{- end }}
   {{- end }}
 {{- end -}}
 

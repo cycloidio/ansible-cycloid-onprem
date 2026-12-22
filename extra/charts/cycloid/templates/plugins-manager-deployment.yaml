@@ -196,6 +196,14 @@ spec:
               protocol: TCP
           resources:
             {{- toYaml .Values.plugins.pluginManager.resources | nindent 12 }}
+          {{- with (include "cycloid.redisClientCertMount" .) }}
+          volumeMounts:
+            {{- . | trim | nindent 12 }}
+          {{- end }}
+      {{- with (include "cycloid.redisClientCertVolume" .) }}
+      volumes:
+        {{- . | trim | nindent 8 }}
+      {{- end }}
 
 ---
 apiVersion: v1
