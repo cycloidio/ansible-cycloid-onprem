@@ -306,6 +306,9 @@ spec:
           {{- end }}
           {{ template "backend.mounts" . }}
           {{- include "backend.outboundClientCertificates.mounts" . }}
+          {{- with (include "cycloid.redisClientCertMount" .) }}
+            {{- . | trim | nindent 12 }}
+          {{- end }}
       {{ template "backend.volumes" . }}
       {{ template "backend.affinity" . }}
       {{ template "backend.tolerations" . }}

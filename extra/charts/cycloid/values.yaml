@@ -1172,6 +1172,14 @@ externalRedis:
     existingSecretKey: "ca.crt"
     # Encrypt but do not verify the Redis server certificates. Not recommended.
     insecureSkipVerify: false
+    # Name of a `kubernetes.io/tls` Secret (keys `tls.crt` and `tls.key`) of the release
+    # namespace holding the client certificate presented to a Redis requiring one
+    # (`tls-auth-clients yes`), standalone or Sentinel. It is given to every workload
+    # that talks to Redis, and a renewed certificate is picked up without a restart. It
+    # can be the Secret of backend.outboundClientCertificates.
+    # Requires a backend that includes PROD-916: an older one ignores this setting and
+    # presents no certificate.
+    clientCertificateSecretName: ""
   # Redis Sentinel (high availability) configuration.
   # Sentinel mode is enabled simply by providing sentinel.nodes below. When set,
   # REDIS_URI is generated using the "redis-sentinel://" scheme for ALL workloads

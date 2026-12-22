@@ -176,10 +176,16 @@ spec:
             - name: docker-registry-credentials
               mountPath: /etc/cycloid/docker-registry
               readOnly: true
+          {{- with (include "cycloid.redisClientCertMount" $) }}
+            {{- . | trim | nindent 12 }}
+          {{- end }}
       volumes:
         - name: docker-registry-credentials
           secret:
             secretName: {{ $registrySecretName }}
+        {{- with (include "cycloid.redisClientCertVolume" $) }}
+        {{- . | trim | nindent 8 }}
+        {{- end }}
 ---
 apiVersion: v1
 kind: Service

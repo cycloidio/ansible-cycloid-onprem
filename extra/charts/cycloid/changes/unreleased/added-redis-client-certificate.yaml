@@ -1,0 +1,6 @@
+kind: Added
+body: 'External Redis: externalRedis.tls.clientCertificateSecretName names the Secret holding the client certificate presented to a Redis requiring mutual TLS (tls-auth-clients yes), standalone or Sentinel, from every workload that talks to Redis. A renewed certificate is picked up without a restart. Requires a backend that includes PROD-916'
+time: 2026-12-22T12:30:00.000000000+01:00
+custom:
+    Ref: Pull
+    RefID: "0"
