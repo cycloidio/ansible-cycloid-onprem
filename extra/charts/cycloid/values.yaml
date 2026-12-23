@@ -1243,7 +1243,7 @@ concourse:
 
   fullnameOverride: cycloid-concourse
 
-  imageTag: "8.2.5"
+  imageTag: "8.3.4"
 
   ## Configuration values for the Concourse application (worker and web components).
   ## The values specified here are almost direct references to the flags under the
