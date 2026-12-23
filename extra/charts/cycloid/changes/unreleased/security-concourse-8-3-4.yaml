@@ -1,6 +1,6 @@
 kind: Security
-body: 'concourse: upgrade to 8.3.4 (helm chart 20.3.4 + ansible concourse_web_image). Fixes GHSA-9x27-gfq9-5qx8 (critical): with no client secret set, Concourse derived its internal ones from public data, which gave system-level access to the workers API. If you cannot upgrade yet, set concourse.concourse.web.clientConfig.enabled and concourse.concourse.web.tsa.clientConfig.enabled to true, with random concourse.secrets.clientSecret and concourse.secrets.tsaClientSecret (and the matching client ids).'
+body: 'concourse: upgrade to 8.3.4 (helm chart 20.3.4 + ansible concourse_web_image). Fixes GHSA-9x27-gfq9-5qx8 (critical): with no client secret set, Concourse derived its internal ones from public data, which gave system-level access to the workers API. If you cannot upgrade yet, set concourse.concourse.web.clientConfig.enabled and concourse.concourse.web.tsa.clientConfig.enabled to true, with random concourse.secrets.clientSecret and concourse.secrets.tsaClientSecret, clientId concourse-web and tsaClientId concourse-worker.'
 time: 2026-12-23T14:35:00.000000000+01:00
 custom:
     Ref: Pull
-    RefID: "PRNUM"
+    RefID: "344"
